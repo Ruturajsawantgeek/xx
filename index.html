@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Telegram username checker — nouns list</title>
+<style>
+  :root{
+    --bg:#071226; --card:#071827; --muted:#9aa6b2;
+    --green:#0ea55f; --red:#e64545; --glass: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box}
+  body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto; margin:0; padding:20px; background:
+  linear-gradient(180deg,#041026,#071226); color:#e6eef6;}
+  .wrap{max-width:980px;margin:0 auto}
+  h1{margin:0 0 8px;font-size:20px}
+  p.lead{margin:0 0 16px;color:var(--muted);font-size:13px}
+  .controls{display:grid;grid-template-columns:1fr 260px;gap:12px;align-items:start;margin-bottom:12px}
+  input[type=url], input[type=text], input[type=number], select{
+    width:100%; padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04); background:var(--card); color:inherit;
+  }
+  label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+  .btn{padding:10px 12px;border-radius:8px;border:0;background:linear-gradient(90deg,#2b6cf6,#6c4bf6);cursor:pointer;color:white}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+  .settings{display:flex;gap:8px;align-items:center}
+  .results{background:var(--glass);padding:12px;border-radius:10px;min-height:260px;max-height:520px;overflow:auto;border:1px solid rgba(255,255,255,0.03)}
+  .item{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:6px;margin-bottom:6px}
+  .name{font-weight:600}
+  .taken{background:linear-gradient(90deg, rgba(230,69,69,0.06), rgba(230,69,69,0.01)); border-left:4px solid var(--red)}
+  .available{background:linear-gradient(90deg, rgba(14,165,95,0.06), rgba(14,165,95,0.01)); border-left:4px solid var(--green)}
+  .other{background:linear-gradient(90deg, rgba(153,153,153,0.03), rgba(153,153,153,0.01)); border-left:4px solid rgba(255,255,255,0.03)}
+  .status{font-size:13px;color:var(--muted);min-width:120px;text-align:right}
+  .muted{color:var(--muted);font-size:13px}
+  footer{margin-top:12px;color:var(--muted);font-size:13px}
+  code.block{display:block;background:#06111b;padding:10px;border-radius:6px;color:#a8d2ff;white-space:pre-wrap;margin-top:8px}
+  @media (max-width:720px){
+    .controls{grid-template-columns:1fr}
+    .settings{flex-direction:column;align-items:stretch}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Telegram username checker — nouns</h1>
+  <p class="lead">Preloaded with the English noun list from: <strong>taikuukaits/SimpleWordlists</strong> (corrected raw URL). Paste your own raw list URL if you like. Use Proxy mode if CORS blocks checks.</p>
+
+  <div class="controls">
+    <div>
+      <label for="wordlistUrl">Raw wordlist URL (one word per line)</label>
+      <input id="wordlistUrl" type="url"
+        value="https://raw.githubusercontent.com/taikuukaits/SimpleWordlists/master/Wordlist-Nouns-All.txt"
+        placeholder="https://raw.githubusercontent.com/user/repo/branch/path.txt" />
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <div style="flex:1">
+          <label for="concurrency">Concurrency</label>
+          <input id="concurrency" type="number" min="1" max="40" value="6" />
+        </div>
+        <div style="width:130px">
+          <label for="delay">Delay (ms)</label>
+          <input id="delay" type="number" min="0" max="5000" value="200" />
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <label for="proxyInput">Proxy mode (optional)</label>
+        <input id="proxyInput" type="text" placeholder="e.g. http://localhost:3000/p/  (leave empty for direct)" />
+        <div class="muted" style="margin-top:6px">If your browser blocks requests to t.me (CORS), run a small proxy and paste its base here. Proxy endpoint should return JSON like: {"status":200} for /p/<username>.</div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;gap:8px">
+        <button id="start" class="btn">Start</button>
+        <button id="stop" class="btn ghost" disabled>Stop</button>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button id="copyAvailable" class="btn ghost">Copy available</button>
+        <button id="clear" class="btn ghost">Clear</button>
+      </div>
+      <div style="margin-top:8px">
+        <label for="minLen" class="muted">Min / Max length</label>
+        <div style="display:flex;gap:8px">
+          <input id="minLen" type="number" min="1" max="32" value="4" />
+          <input id="maxLen" type="number" min="1" max="32" value="32" />
+        </div>
+      </div>
+      <div style="margin-top:auto" class="muted">Legend: <span style="color:var(--red)">■ taken (200)</span> · <span style="color:var(--green)">■ available (404)</span> · <span style="color:#9aa6b2">■ other/error</span></div>
+    </div>
+  </div>
+
+  <div class="results" id="results"></div>
+
+  <footer>
+    <div class="muted">CORS & rate-limits:</div>
+    <div class="muted" style="margin-top:6px">If you see many "TypeError: Failed to fetch" messages, that's browser CORS blocking direct requests. Use a proxy (see example below). Also respect rate-limits — lower concurrency and increase delay if you get blocked.</div>
+    <div class="muted" style="margin-top:8px">Node/Express proxy example (run locally):</div>
+    <code class="block">
+// Install: npm i express node-fetch
+const express = require('express');
+const fetch = require('node-fetch');
+const app = express();
+
+// Simple proxy - returns JSON { status: <http-status> }
+// WARNING: don't expose this publicly without hard rate-limits / auth.
+app.get('/p/:u', async (req, res) => {
+  try{
+    const user = req.params.u;
+    const r = await fetch('https://t.me/' + encodeURIComponent(user), { redirect: 'manual' });
+    res.json({ status: r.status });
+  }catch(e){
+    res.json({ status: null, error: String(e) });
+  }
+});
+app.listen(3000, ()=>console.log('proxy listening on http://localhost:3000'));
+    </code>
+  </footer>
+</div>
+
+<script>
+/* Single-file Telegram noun username checker
+ - Default wordlist: taikuukaits/SimpleWordlists/master/Wordlist-Nouns-All.txt
+ - Direct mode: fetch https://t.me/<username> (likely CORS-blocked)
+ - Proxy mode: if proxyInput is set (ex: http://localhost:3000/p/), script will GET proxyBase + username
+*/
+
+const resultsEl = document.getElementById('results');
+const startBtn = document.getElementById('start');
+const stopBtn = document.getElementById('stop');
+const copyBtn = document.getElementById('copyAvailable');
+const clearBtn = document.getElementById('clear');
+
+let stopRequested = false;
+let available = [];
+
+function el(tag, cls, txt){
+  const e = document.createElement(tag);
+  if(cls) e.className = cls;
+  if(txt !== undefined) e.textContent = txt;
+  return e;
+}
+
+function addItem(name, status, cls){
+  const div = el('div','item '+cls);
+  div.appendChild( el('div','name', name) );
+  div.appendChild( el('div','status', status) );
+  resultsEl.prepend(div);
+}
+
+async function fetchWordlist(url){
+  const r = await fetch(url);
+  if(!r.ok) throw new Error('Failed to fetch wordlist: ' + r.status);
+  const txt = await r.text();
+  return txt.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+}
+
+async function checkDirect(username){
+  const u = 'https://t.me/' + encodeURIComponent(username);
+  const r = await fetch(u, { method:'GET', redirect:'manual' });
+  return r.status;
+}
+
+async function checkProxy(proxyBase, username){
+  // proxyBase should end with slash ideally
+  const u = proxyBase + encodeURIComponent(username);
+  const r = await fetch(u, { method:'GET' });
+  const j = await r.json().catch(()=>null);
+  return j && (j.status ?? null);
+}
+
+async function runChecks(list, concurrency, delayMs, proxyBase, minLen, maxLen){
+  stopRequested = false;
+  available = [];
+  resultsEl.innerHTML = '';
+  let idx = 0;
+
+  function worker(){
+    return new Promise((resolve) => {
+      (async function loop(){
+        while(true){
+          if(stopRequested) return resolve();
+          const i = idx++;
+          if(i >= list.length) return resolve();
+          const wordRaw = list[i];
+          const word = wordRaw.toLowerCase().replace(/[^a-z0-9_]/g,'');
+          if(!word || word.length < minLen || word.length > maxLen) continue;
+          try{
+            let status = null;
+            if(proxyBase){
+              status = await checkProxy(proxyBase, word);
+            } else {
+              status = await checkDirect(word);
+            }
+            if(status === 200){
+              addItem(word, '200 — taken', 'taken');
+            } else if(status === 404){
+              addItem(word, '404 — available', 'available');
+              available.push(word);
+            } else {
+              addItem(word, (status??'unknown') + ' — other', 'other');
+            }
+          }catch(err){
+            addItem(word, 'error: ' + (err.message||err), 'other');
+          }
+        }
+      })();
+    });
+  }
+
+  const workers = [];
+  for(let i=0;i<concurrency;i++){
+    workers.push(worker());
+    // small stagger to avoid instant flood
+    await new Promise(r => setTimeout(r, Math.min(delayMs, 250)));
+  }
+  await Promise.all(workers);
+}
+
+startBtn.addEventListener('click', async ()=>{
+  const url = document.getElementById('wordlistUrl').value.trim();
+  const concurrency = Math.max(1, Math.min(40, parseInt(document.getElementById('concurrency').value||6)));
+  const delay = Math.max(0, parseInt(document.getElementById('delay').value||200));
+  const proxy = document.getElementById('proxyInput').value.trim();
+  const minLen = Math.max(1, parseInt(document.getElementById('minLen').value||4));
+  const maxLen = Math.max(1, parseInt(document.getElementById('maxLen').value||32));
+
+  startBtn.disabled = true;
+  stopBtn.disabled = false;
+  resultsEl.innerHTML = '';
+  addItem('Info', 'Fetching wordlist…', 'other');
+
+  try{
+    const list = await fetchWordlist(url);
+    addItem('Info', `Loaded ${list.length} words — starting checks`, 'other');
+    await runChecks(list, concurrency, delay, proxy || '', minLen, maxLen);
+    addItem('Done', `Finished — available: ${available.length}`, 'other');
+  }catch(err){
+    addItem('Error', err.message || String(err), 'other');
+  }finally{
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+  }
+});
+
+stopBtn.addEventListener('click', ()=>{
+  stopRequested = true;
+  stopBtn.disabled = true;
+});
+
+copyBtn.addEventListener('click', async ()=>{
+  if(available.length === 0) return alert('No available usernames found yet.');
+  const txt = available.join('\n');
+  try{
+    await navigator.clipboard.writeText(txt);
+    alert('Copied ' + available.length + ' names to clipboard.');
+  }catch(e){
+    // fallback
+    const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+    alert('Copied (fallback).');
+  }
+});
+
+clearBtn.addEventListener('click', ()=>{
+  resultsEl.innerHTML = '';
+  available = [];
+});
+</script>
+</body>
+</html>
